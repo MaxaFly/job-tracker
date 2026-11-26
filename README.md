@@ -13,12 +13,12 @@ I built it for my own job search: instead of checking several searches manually 
 ## What it does
 
 1. **Starts automatically** — every day at 9:00 (Europe/Sofia time), and also every time n8n starts. So I don't have to keep my laptop running all day: I just start Docker once a day.
-2. **Reads several job searches** — Webflow, no-code, low-code (easy to extend).
+2. **Reads several job searches** — Webflow, no-code, low-code, Data Annotator (easy to extend).
 3. **Downloads RSS feeds from DOU.ua** and converts XML into separate job items.
 4. **Removes duplicates** — the same job can appear in several searches.
 5. **Filters out roles that don't fit** — e.g. titles with "Senior" or "Lead".
 6. **Keeps only new jobs** — vacancies from previous runs are skipped.
-7. **Sends one Telegram message** with a numbered list of titles and links. If there are no new jobs, it sends a short "no new jobs today" message, so I always know the workflow ran.
+7. **Sends one Telegram message** with a numbered list of clickable job titles. If there are no new jobs, it sends a short "no new jobs today" message, so I always know the workflow ran.
 
 ![Telegram message](screenshots/telegram.png)
 
@@ -34,7 +34,7 @@ n8n Trigger (instance started) ─┴→ Code (list of search feeds)
   → Filter (exclude Senior / Lead)
   → Remove Duplicates (seen in previous runs, "Always Output Data" on)
   → Code (build one message, max 30 jobs, or "no new jobs")
-  → Telegram (send message)
+  → Telegram (send message, HTML parse mode)
 ```
 
 ## Problems I solved
@@ -52,6 +52,7 @@ const feeds = [
   { query: "webflow",  url: "https://jobs.dou.ua/vacancies/feeds/?search=Webflow&descr=1" },
   { query: "no-code",  url: "https://jobs.dou.ua/vacancies/feeds/?search=no-code&descr=1" },
   { query: "low-code", url: "https://jobs.dou.ua/vacancies/feeds/?search=low-code&descr=1" },
+  { query: "data-annotator", url: "https://jobs.dou.ua/vacancies/feeds/?search=Data%20Annotator&descr=1" },
 ];
 
 return feeds.map(feed => ({ json: feed }));
@@ -83,6 +84,33 @@ return [{ json: { text: `New jobs (${items.length}):\n\n` + lines.join('\n\n') }
 **5. My laptop is not powerful enough to run Docker all day.**
 A daily schedule only works if n8n is running at that exact time.
 *Solution:* I added a second trigger — **n8n Trigger → Instance started**. Now the workflow also runs as soon as I start Docker, and I can close it after the message arrives. Duplicates are not a problem: the workflow remembers jobs it has already sent.
+
+**6. Telegram broke the links.**
+Telegram treated `_` in links as italic Markdown: parts of the message turned italic and `utm_source` became `utmsource`, so the URLs no longer matched the original ones.
+*Solution:* I switched the message to **HTML parse mode**, escaped special characters in job titles and removed tracking parameters from links. Now each job is a clean clickable title. The final Code node:
+
+```javascript
+// Escape characters that have a special meaning in HTML
+const esc = (s) => String(s)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;');
+
+const items = $input.all()
+  .filter(item => item.json.link)
+  .slice(0, 30);
+
+if (items.length === 0) {
+  return [{ json: { text: 'No new jobs today ✅' } }];
+}
+
+const lines = items.map((item, i) => {
+  const url = item.json.link.split('?')[0]; // remove ?utm_source=... from the link
+  return `${i + 1}. <a href="${url}">${esc(item.json.title)}</a>`;
+});
+
+return [{ json: { text: `<b>New jobs (${items.length}):</b>\n\n` + lines.join('\n\n') } }];
+```
 
 ## Tech stack
 

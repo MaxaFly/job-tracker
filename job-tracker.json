@@ -22,7 +22,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const feeds = [\n  { query: \"webflow\",  url: \"https://jobs.dou.ua/vacancies/feeds/?search=Webflow&descr=1\" },\n  { query: \"no-code\",  url: \"https://jobs.dou.ua/vacancies/feeds/?search=no-code&descr=1\" },\n  { query: \"low-code\", url: \"https://jobs.dou.ua/vacancies/feeds/?search=low-code&descr=1\" },\n];\n\nreturn feeds.map(feed => ({ json: feed }));"
+        "jsCode": "const feeds = [\n  { query: \"webflow\",  url: \"https://jobs.dou.ua/vacancies/feeds/?search=Webflow&descr=1\" },\n  { query: \"no-code\",  url: \"https://jobs.dou.ua/vacancies/feeds/?search=no-code&descr=1\" },\n  { query: \"low-code\", url: \"https://jobs.dou.ua/vacancies/feeds/?search=low-code&descr=1\" },\n  { query: \"data-annotator\", url: \"https://jobs.dou.ua/vacancies/feeds/?search=Data%20Annotator&descr=1\" },\n];\n\nreturn feeds.map(feed => ({ json: feed }));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -166,7 +166,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all()\n  .filter(item => item.json.link)\n  .slice(0, 30);\n\nif (items.length === 0) {\n  return [{ json: { text: 'Нових вакансій сьогодні немає ✅' } }];\n}\n\nconst lines = items.map((item, i) =>\n  `${i + 1}. ${item.json.title}\\n${item.json.link}`\n);\nreturn [{ json: { text: `Нові вакансії (${items.length}):\\n\\n` + lines.join('\\n\\n') } }];"
+        "jsCode": "// Екранує символи, які в HTML мають спеціальне значення\nconst esc = (s) => String(s)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\n\nconst items = $input.all()\n  .filter(item => item.json.link)\n  .slice(0, 30);\n\nif (items.length === 0) {\n  return [{ json: { text: 'Нових вакансій сьогодні немає ✅' } }];\n}\n\nconst lines = items.map((item, i) => {\n  const url = item.json.link.split('?')[0]; // прибирає ?utm_source=... з посилання\n  return `${i + 1}. <a href=\"${url}\">${esc(item.json.title)}</a>`;\n});\n\nreturn [{ json: { text: `<b>Нові вакансії (${items.length}):</b>\\n\\n` + lines.join('\\n\\n') } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -182,7 +182,8 @@
         "chatId": "YOUR_CHAT_ID",
         "text": "={{ $json.text }}",
         "additionalFields": {
-          "disable_web_page_preview": true
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
         }
       },
       "type": "n8n-nodes-base.telegram",
@@ -335,7 +336,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "2b673093-6779-48ab-a574-b3d20365e7bc",
+  "versionId": "9a9772a7-38d5-4883-ba98-a841c94a163b",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "7aa1837ac5c203d18eca644b9ea80b85f0c20d0f8efe8ab27ea8d2c7e9bfcfa0"
